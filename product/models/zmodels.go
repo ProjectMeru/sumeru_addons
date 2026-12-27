@@ -14,4 +14,7 @@ func init() {
 		&ProductTemplateAttributeLine{},
 		&ProductTemplateAttributeValue{},
 	)
+	sdk.BindCompute("product.product", "combination", combination)
+	sdk.BindCompute("product.product", "price_extra", price_extra)
+	sdk.BindCompute("product.template", "variant_count", variant_count)
 }

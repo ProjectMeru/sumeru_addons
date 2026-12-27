@@ -48,17 +48,17 @@ func TestPtavValueAttributeMismatch(t *testing.T) {
 	})
 
 	mustFailCreate(t, ctx, "product.template.attribute.value", map[string]interface{}{
-		"product_tmpl_id":           tmplID,
-		"attribute_id":              attr1,
+		"product_tmpl_id":            tmplID,
+		"attribute_id":               attr1,
 		"product_attribute_value_id": findPav(t, ctx, attr2, "Y"),
-		"active":                    true,
+		"active":                     true,
 	})
 	// The correct pairing is accepted.
 	mustCreate(t, ctx, "product.template.attribute.value", map[string]interface{}{
-		"product_tmpl_id":           tmplID,
-		"attribute_id":              attr1,
+		"product_tmpl_id":            tmplID,
+		"attribute_id":               attr1,
 		"product_attribute_value_id": findPav(t, ctx, attr1, "X"),
-		"active":                    true,
+		"active":                     true,
 	})
 }
 

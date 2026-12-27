@@ -2,7 +2,6 @@ package test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 
 	"sumeru/core/orm"
@@ -49,7 +48,7 @@ func setLineValue(t *testing.T, ctx context.Context, wizardID, attributeID, valu
 // attribute of the template.
 func TestOpenConfiguratorPrepopulates(t *testing.T) {
 	ctx := bootstrapTest(t)
-	if err := services.EnsureDemoVariantCatalog(ctx); err != nil {
+	if err := ensureDemoVariantCatalog(ctx); err != nil {
 		t.Fatalf("seed demo catalog: %v", err)
 	}
 	tmplID := demoTemplateID(t, ctx)
@@ -68,7 +67,7 @@ func TestOpenConfiguratorPrepopulates(t *testing.T) {
 // existing variant without creating a duplicate.
 func TestApplyResolvesExistingVariant(t *testing.T) {
 	ctx := bootstrapTest(t)
-	if err := services.EnsureDemoVariantCatalog(ctx); err != nil {
+	if err := ensureDemoVariantCatalog(ctx); err != nil {
 		t.Fatalf("seed demo catalog: %v", err)
 	}
 	tmplID := demoTemplateID(t, ctx)
@@ -227,7 +226,7 @@ func TestOnchangeHandlers(t *testing.T) {
 // TestWizardTotalPriceCompute sums the template price and line extras.
 func TestWizardTotalPriceCompute(t *testing.T) {
 	ctx := bootstrapTest(t)
-	if err := services.EnsureDemoVariantCatalog(ctx); err != nil {
+	if err := ensureDemoVariantCatalog(ctx); err != nil {
 		t.Fatalf("seed demo catalog: %v", err)
 	}
 	tmplID := demoTemplateID(t, ctx)
@@ -254,6 +253,6 @@ func TestWizardTotalPriceCompute(t *testing.T) {
 		t.Fatal("wizard missing")
 	}
 	if got := numeric(wiz["total_price"]); got != 165000 {
-		t.Fatalf("total_price = %v, want %v", got, fmt.Sprintf("165000"))
+		t.Fatalf("total_price = %v, want 165000", got)
 	}
 }

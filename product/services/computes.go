@@ -7,15 +7,8 @@ import (
 	"sumeru/core/orm"
 )
 
-func init() {
-	orm.RegisterCompute("product.product", "combination", nil, computeCombination)
-	orm.RegisterCompute("product.product", "price_extra", nil, computePriceExtra)
-	orm.RegisterCompute("product.template", "variant_count", nil, computeVariantCount)
-	orm.RegisterCompute("product.configurator", "total_price", nil, computeWizardTotal)
-}
-
-// computeCombination resolves the variant's attribute values into "Red, M".
-func computeCombination(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
+// ComputeCombination resolves the variant's attribute values into "Red, M".
+func ComputeCombination(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
 	key := strings.TrimSpace(orm.AsString(rec["combination_indices"]))
 	if key == "" {
 		return "", nil
@@ -23,8 +16,8 @@ func computeCombination(ctx context.Context, rec map[string]interface{}) (interf
 	return combinationName(orm.ContextWithBypass(ctx, true), key), nil
 }
 
-// computePriceExtra sums the price_extra of the combination's ptavs.
-func computePriceExtra(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
+// ComputePriceExtra sums the price_extra of the combination's ptavs.
+func ComputePriceExtra(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
 	key := strings.TrimSpace(orm.AsString(rec["combination_indices"]))
 	if key == "" {
 		return 0, nil
@@ -32,8 +25,8 @@ func computePriceExtra(ctx context.Context, rec map[string]interface{}) (interfa
 	return combinationPriceExtra(orm.ContextWithBypass(ctx, true), key), nil
 }
 
-// computeVariantCount counts the template's active variants.
-func computeVariantCount(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
+// ComputeVariantCount counts the template's active variants.
+func ComputeVariantCount(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
 	id, ok := orm.CoerceInt64(rec["id"])
 	if !ok || id <= 0 {
 		return 0, nil
@@ -46,8 +39,8 @@ func computeVariantCount(ctx context.Context, rec map[string]interface{}) (inter
 	return n, nil
 }
 
-// computeWizardTotal shows the estimated price of the current selection.
-func computeWizardTotal(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
+// ComputeWizardTotal shows the estimated price of the current selection.
+func ComputeWizardTotal(ctx context.Context, rec map[string]interface{}) (interface{}, error) {
 	id, ok := orm.CoerceInt64(rec["id"])
 	if !ok || id <= 0 {
 		return 0, nil

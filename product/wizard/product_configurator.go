@@ -13,9 +13,9 @@ import (
 type ProductConfigurator struct {
 	sdk.Model `sumeru:"model=product.configurator"`
 
-	ProductTmplID sdk.Many2One[models.ProductTemplate]     `sumeru:"required,string=Template"`
-	TotalPrice    sdk.Numeric                              `sumeru:"compute=total_price,string=Estimated Price,precision=18,scale=2"`
-	LineIDs       sdk.One2Many[ProductConfiguratorLine]    `sumeru:"string=Lines"`
+	ProductTmplID sdk.Many2One[models.ProductTemplate]  `sumeru:"required,string=Template"`
+	TotalPrice    sdk.Numeric                           `sumeru:"compute=total_price,string=Estimated Price,precision=18,scale=2"`
+	LineIDs       sdk.One2Many[ProductConfiguratorLine] `sumeru:"string=Lines"`
 }
 
 // ProductConfiguratorLine is one attribute selection inside the configurator.

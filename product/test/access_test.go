@@ -92,7 +92,8 @@ func TestRoleBasedAccess(t *testing.T) {
 			t.Errorf("user read %s: %v", model, err)
 		}
 	}
-	for _, model := range []string{"product.template", "product.attribute", "product.attribute.value"} {
+	for _, model := range []string{"product.template", "product.attribute", "product.attribute.value",
+		"product.template.attribute.line", "product.template.attribute.value"} {
 		if err := orm.CheckModelAccess(userCtx, uid, model, "write"); err == nil {
 			t.Errorf("user write %s must be denied", model)
 		}

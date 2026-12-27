@@ -85,10 +85,10 @@ func createTestAttribute(t *testing.T, ctx context.Context, name, createVariant 
 	})
 	for vname, extra := range values {
 		mustCreate(t, ctx, "product.attribute.value", map[string]interface{}{
-			"name":               vname,
-			"attribute_id":       attrID,
+			"name":                vname,
+			"attribute_id":        attrID,
 			"default_extra_price": extra,
-			"active":             true,
+			"active":              true,
 		})
 	}
 	return attrID
@@ -111,21 +111,21 @@ func findPav(t *testing.T, ctx context.Context, attributeID int, name string) in
 func createTestTemplate(t *testing.T, ctx context.Context, name string, listPrice float64, ptavSpecs map[int][]string) int {
 	t.Helper()
 	tmplID := mustCreate(t, ctx, "product.template", map[string]interface{}{
-		"name":       name,
-		"type":       "consu",
-		"list_price": listPrice,
-		"sale_ok":    true,
+		"name":        name,
+		"type":        "consu",
+		"list_price":  listPrice,
+		"sale_ok":     true,
 		"purchase_ok": true,
-		"active":     true,
+		"active":      true,
 	})
 	t.Cleanup(func() { cleanupProducts(t, tmplID) })
 	for attrID, vnames := range ptavSpecs {
 		for _, vname := range vnames {
 			mustCreate(t, ctx, "product.template.attribute.value", map[string]interface{}{
-				"product_tmpl_id":           tmplID,
-				"attribute_id":              attrID,
+				"product_tmpl_id":            tmplID,
+				"attribute_id":               attrID,
 				"product_attribute_value_id": findPav(t, ctx, attrID, vname),
-				"active":                    true,
+				"active":                     true,
 			})
 		}
 	}

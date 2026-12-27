@@ -9,4 +9,5 @@ func init() {
 		&ProductConfigurator{},
 		&ProductConfiguratorLine{},
 	)
+	sdk.BindCompute("product.configurator", "total_price", total_price)
 }

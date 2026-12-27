@@ -14,7 +14,7 @@ import (
 // idempotent re-runs, and reconciled attribute lines.
 func TestVariantMatrixGeneration(t *testing.T) {
 	ctx := bootstrapTest(t)
-	if err := services.EnsureDemoVariantCatalog(ctx); err != nil {
+	if err := ensureDemoVariantCatalog(ctx); err != nil {
 		t.Fatalf("seed demo catalog: %v", err)
 	}
 	tmpl, err := orm.SearchOne(ctx, "product.template", map[string]interface{}{"name": "Demo T-Shirt"})
@@ -184,7 +184,7 @@ func TestNullKeyNormalization(t *testing.T) {
 	ctx := bootstrapTest(t)
 	suffix := uniqueSuffix()
 	tmplID := mustCreate(t, ctx, "product.template", map[string]interface{}{
-		"name": "TNull"+suffix, "type": "consu", "list_price": 50000,
+		"name": "TNull" + suffix, "type": "consu", "list_price": 50000,
 		"sale_ok": true, "purchase_ok": true, "active": true,
 	})
 	t.Cleanup(func() { cleanupProducts(t, tmplID) })

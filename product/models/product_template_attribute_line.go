@@ -13,9 +13,9 @@ import (
 type ProductTemplateAttributeLine struct {
 	sdk.Model `sumeru:"model=product.template.attribute.line"`
 
-	ProductTmplID sdk.Many2One[ProductTemplate]              `sumeru:"required,string=Template"`
-	AttributeID   sdk.Many2One[ProductAttribute]             `sumeru:"required,string=Attribute"`
-	Sequence      sdk.Integer                                `sumeru:"string=Sequence,default=10"`
-	Active        sdk.Boolean                                `sumeru:"string=Active,default=true"`
+	ProductTmplID sdk.Many2One[ProductTemplate]               `sumeru:"required,string=Template"`
+	AttributeID   sdk.Many2One[ProductAttribute]              `sumeru:"required,string=Attribute"`
+	Sequence      sdk.Integer                                 `sumeru:"string=Sequence,default=10"`
+	Active        sdk.Boolean                                 `sumeru:"string=Active,default=true"`
 	ValueIDs      sdk.One2Many[ProductTemplateAttributeValue] `sumeru:"string=Values"`
 }

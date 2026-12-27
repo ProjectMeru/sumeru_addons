@@ -182,16 +182,31 @@ func ApplyConfigurator(ctx context.Context, wizardID int) (int, error) {
 				return 0, err
 			}
 		}
-		ptavIDs = append(ptavIDs, ptavID)
+		// "never" attributes are chosen by the user but do not define variants.
+		attr, err := orm.SearchOne(bypass, "product.attribute", map[string]interface{}{"id": int(attrID)})
+		if err != nil || attr == nil {
+			return 0, fmt.Errorf("product.attribute %d not found", attrID)
+		}
+		if orm.AsString(attr["create_variant"]) != attrCreateNever {
+			ptavIDs = append(ptavIDs, ptavID)
+		}
 	}
 
 	key := CombinationKeyFromIDs(ptavIDs)
-	variantID, created, err := createOrRefreshVariant(bypass, tmpl, orm.AsString(tmpl["name"]), key)
+	// Check before writing: a rejected combination must not leave a variant.
+	existing, err := findVariants(bypass, int(tmplID), key)
 	if err != nil {
 		return 0, err
 	}
-	if created && !dynamic {
+	if len(existing) == 0 && !dynamic {
 		return 0, fmt.Errorf("combination does not exist for this template")
+	}
+	if len(existing) > 0 && archivedByUser(existing[0]) {
+		return 0, fmt.Errorf("this variant is archived")
+	}
+	variantID, _, err := createOrRefreshVariant(bypass, tmpl, orm.AsString(tmpl["name"]), key)
+	if err != nil {
+		return 0, err
 	}
 	return variantID, nil
 }
@@ -225,11 +240,11 @@ func createPtav(ctx context.Context, tmplID, attrID, pavID int) (int, error) {
 		return 0, fmt.Errorf("product.attribute.value %d not found", pavID)
 	}
 	newID, err := orm.Create(ctx, orm.RegistryModel("product.template.attribute.value"), map[string]interface{}{
-		"product_tmpl_id":           tmplID,
-		"attribute_id":              attrID,
+		"product_tmpl_id":            tmplID,
+		"attribute_id":               attrID,
 		"product_attribute_value_id": pavID,
-		"price_extra":               numericFloat(pav["default_extra_price"]),
-		"active":                    true,
+		"price_extra":                numericFloat(pav["default_extra_price"]),
+		"active":                     true,
 	})
 	if err != nil {
 		return 0, err

@@ -146,7 +146,6 @@ func GenerateVariants(ctx context.Context, templateID int) (created, archived in
 	// Build the matrix with the cap enforced before any write.
 	combos := [][]int{nil} // single empty combination (base product)
 	if len(groups) > 0 {
-		combos = nil
 		total := 1
 		for _, g := range groups {
 			total *= len(g.ptavIDs)
@@ -181,7 +180,7 @@ func GenerateVariants(ctx context.Context, templateID int) (created, archived in
 			continue
 		}
 		id, _ := orm.CoerceInt64(p["id"])
-		if err := orm.UpdateRecordByID(bypass, "product.product", int(id), map[string]interface{}{"active": false}); err != nil {
+		if err := orm.UpdateRecordByID(bypass, "product.product", int(id), map[string]interface{}{"active": false, "auto_archived": true}); err != nil {
 			return 0, 0, err
 		}
 		archived++
@@ -198,22 +197,17 @@ func createOrRefreshVariant(ctx context.Context, tmpl map[string]interface{}, te
 	fields := variantFields(tmpl, templateName, combinationName(ctx, key), key, listPrice)
 	templateID, _ := orm.CoerceInt64(tmpl["id"])
 
-	// For the empty key, match NULL as well (falsy domain on a Char
-	// column covers '' and NULL rows).
-	var existing []map[string]interface{}
-	var err error
-	if key == "" {
-		existing, err = orm.Search(ctx, "product.product",
-			[][]interface{}{{"product_tmpl_id", "=", templateID}, {"combination_indices", "=", false}})
-	} else {
-		existing, err = orm.Search(ctx, "product.product",
-			[][]interface{}{{"product_tmpl_id", "=", templateID}, {"combination_indices", "=", key}})
-	}
+	existing, err := findVariants(ctx, int(templateID), key)
 	if err != nil {
 		return 0, false, err
 	}
 	if len(existing) > 0 {
 		id, _ := orm.CoerceInt64(existing[0]["id"])
+		if archivedByUser(existing[0]) {
+			delete(fields, "active")
+		} else {
+			fields["auto_archived"] = false
+		}
 		if err := orm.UpdateRecordByID(ctx, "product.product", int(id), fields); err != nil {
 			return 0, false, err
 		}
@@ -224,6 +218,24 @@ func createOrRefreshVariant(ctx context.Context, tmpl map[string]interface{}, te
 		return 0, false, fmt.Errorf("create variant %q: %w", fields["name"], err)
 	}
 	return newID, true, nil
+}
+
+// findVariants returns the template's variants for one combination key,
+// archived ones included.
+func findVariants(ctx context.Context, templateID int, key string) ([]map[string]interface{}, error) {
+	// For the empty key, match NULL as well (falsy domain on a Char column
+	// covers '' and NULL rows).
+	var value interface{} = key
+	if key == "" {
+		value = false
+	}
+	return orm.Search(ctx, "product.product",
+		[][]interface{}{{"product_tmpl_id", "=", templateID}, {"combination_indices", "=", value}})
+}
+
+// archivedByUser reports whether a variant was archived by hand.
+func archivedByUser(variant map[string]interface{}) bool {
+	return !orm.AsBool(variant["active"]) && !orm.AsBool(variant["auto_archived"])
 }
 
 // buildAttributeGroups groups active ptavs by attribute, honoring
@@ -453,8 +465,9 @@ func SyncTemplateToVariants(ctx context.Context, templateID int) error {
 		}
 		// Archiving the template archives its variants; reactivation never
 		// silently resurrects variants archived for invalid combinations.
-		if !templateActive {
+		if !templateActive && orm.AsBool(p["active"]) {
 			upd["active"] = false
+			upd["auto_archived"] = true
 		}
 		if err := orm.UpdateRecordByID(bypass, "product.product", int(id), upd); err != nil {
 			return err
@@ -494,159 +507,4 @@ func BackfillTemplateProducts(ctx context.Context, templateID int) (int, error) 
 		linked++
 	}
 	return linked, nil
-}
-
-// EnsureDemoVariantCatalog seeds the attribute demo records (Go-seeded because
-// the XML loader skips records whose model has no unique `name` conflict
-// column) and generates the demo T-Shirt variant matrix. Idempotent.
-func EnsureDemoVariantCatalog(ctx context.Context) error {
-	bypass := orm.ContextWithBypass(ctx, true)
-
-	colorAttr, err := findOrCreateAttribute(bypass, "Color", "radio", "always", 10)
-	if err != nil {
-		return err
-	}
-	sizeAttr, err := findOrCreateAttribute(bypass, "Size", "select", "always", 20)
-	if err != nil {
-		return err
-	}
-	colorID, _ := orm.CoerceInt64(colorAttr["id"])
-	sizeID, _ := orm.CoerceInt64(sizeAttr["id"])
-
-	red, err := findOrCreatePav(bypass, int(colorID), "Red", 10, 0)
-	if err != nil {
-		return err
-	}
-	blue, err := findOrCreatePav(bypass, int(colorID), "Blue", 20, 5000)
-	if err != nil {
-		return err
-	}
-	small, err := findOrCreatePav(bypass, int(sizeID), "S", 10, 0)
-	if err != nil {
-		return err
-	}
-	medium, err := findOrCreatePav(bypass, int(sizeID), "M", 20, 0)
-	if err != nil {
-		return err
-	}
-	large, err := findOrCreatePav(bypass, int(sizeID), "L", 30, 10000)
-	if err != nil {
-		return err
-	}
-
-	tmpl, err := findOrCreateTemplate(bypass, "Demo T-Shirt", "consu", 150000)
-	if err != nil {
-		return err
-	}
-	tmplID, _ := orm.CoerceInt64(tmpl["id"])
-
-	if err := ensureTemplatePav(bypass, int(tmplID), int(colorID), red); err != nil {
-		return err
-	}
-	if err := ensureTemplatePav(bypass, int(tmplID), int(colorID), blue); err != nil {
-		return err
-	}
-	if err := ensureTemplatePav(bypass, int(tmplID), int(sizeID), small); err != nil {
-		return err
-	}
-	if err := ensureTemplatePav(bypass, int(tmplID), int(sizeID), medium); err != nil {
-		return err
-	}
-	if err := ensureTemplatePav(bypass, int(tmplID), int(sizeID), large); err != nil {
-		return err
-	}
-
-	_, _, err = GenerateVariants(bypass, int(tmplID))
-	return err
-}
-
-func findOrCreateAttribute(ctx context.Context, name, displayType, createVariant string, sequence int) (map[string]interface{}, error) {
-	attr, err := orm.SearchOne(ctx, "product.attribute", map[string]interface{}{"name": name})
-	if err == nil && attr != nil {
-		return attr, nil
-	}
-	id, err := orm.Create(ctx, orm.RegistryModel("product.attribute"), map[string]interface{}{
-		"name":           name,
-		"display_type":   displayType,
-		"create_variant": createVariant,
-		"sequence":       sequence,
-		"active":         true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]interface{}{"id": id}, nil
-}
-
-func findOrCreatePav(ctx context.Context, attributeID int, name string, sequence int, extraPrice float64) (map[string]interface{}, error) {
-	pav, err := orm.SearchOne(ctx, "product.attribute.value",
-		map[string]interface{}{"attribute_id": attributeID, "name": name})
-	if err == nil && pav != nil {
-		return pav, nil
-	}
-	id, err := orm.Create(ctx, orm.RegistryModel("product.attribute.value"), map[string]interface{}{
-		"name":                name,
-		"attribute_id":        attributeID,
-		"sequence":            sequence,
-		"default_extra_price": extraPrice,
-		"active":              true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]interface{}{"id": id, "default_extra_price": extraPrice}, nil
-}
-
-func findOrCreateTemplate(ctx context.Context, name, typ string, listPrice float64) (map[string]interface{}, error) {
-	tmpl, err := orm.SearchOne(ctx, "product.template", map[string]interface{}{"name": name})
-	if err == nil && tmpl != nil {
-		return tmpl, nil
-	}
-	id, err := orm.Create(ctx, orm.RegistryModel("product.template"), map[string]interface{}{
-		"name":       name,
-		"type":       typ,
-		"list_price": listPrice,
-		"sale_ok":    true,
-		"purchase_ok": true,
-		"active":     true,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return map[string]interface{}{"id": id}, nil
-}
-
-// ensureTemplatePav creates the materialized template value (ptav) for a pav
-// on a template when missing, reusing an archived row when present.
-func ensureTemplatePav(ctx context.Context, tmplID, attributeID int, pav map[string]interface{}) error {
-	pavID, _ := orm.CoerceInt64(pav["id"])
-	existing, err := orm.Search(ctx, "product.template.attribute.value",
-		[][]interface{}{{"product_tmpl_id", "=", tmplID}, {"product_attribute_value_id", "=", int(pavID)}})
-	if err != nil {
-		return err
-	}
-	if len(existing) > 0 {
-		id, _ := orm.CoerceInt64(existing[0]["id"])
-		// Re-seeded databases may hold rows created before the pav default
-		// was captured; sync a zero extra price up to the default.
-		if !orm.AsBool(existing[0]["active"]) {
-			return orm.UpdateRecordByID(ctx, "product.template.attribute.value", int(id),
-				map[string]interface{}{"active": true})
-		}
-		if numericFloat(existing[0]["price_extra"]) == 0 {
-			if def := numericFloat(pav["default_extra_price"]); def != 0 {
-				return orm.UpdateRecordByID(ctx, "product.template.attribute.value", int(id),
-					map[string]interface{}{"price_extra": def})
-			}
-		}
-		return nil
-	}
-	_, err = orm.Create(ctx, orm.RegistryModel("product.template.attribute.value"), map[string]interface{}{
-		"product_tmpl_id":           tmplID,
-		"attribute_id":              attributeID,
-		"product_attribute_value_id": int(pavID),
-		"price_extra":               numericFloat(pav["default_extra_price"]),
-		"active":                    true,
-	})
-	return err
 }
