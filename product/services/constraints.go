@@ -9,38 +9,41 @@ import (
 )
 
 func init() {
-	orm.RegisterConstraint("product.product", "barcode_unique_per_company", checkBarcodeUnique)
+	orm.RegisterConstraint("product.product", "barcode_unique_per_company", uniquePerCompany("barcode", "barcode"))
+	orm.RegisterConstraint("product.product", "default_code_unique_per_company", uniquePerCompany("default_code", "SKU"))
 	orm.RegisterConstraint("product.template.attribute.value", "value_matches_attribute", checkPtavValueAttribute)
 	orm.RegisterConstraint("product.template.attribute.value", "unique_active_value", checkPtavUnique)
 	orm.RegisterConstraint("product.configurator.line", "value_matches_attribute", checkConfigLineValueAttribute)
 }
 
-// checkBarcodeUnique enforces barcode uniqueness per company (Odoo
-// _check_barcode_uniqueness): reuse is allowed only in a different company;
-// shared (NULL-company) products conflict with every company.
-func checkBarcodeUnique(ctx context.Context, rec map[string]interface{}) error {
-	barcode := strings.TrimSpace(orm.AsString(rec["barcode"]))
-	if barcode == "" {
+// uniquePerCompany rejects a product value already used in the same company
+// (Odoo _check_barcode_uniqueness): reuse is allowed only in a different
+// company; shared (NULL-company) products conflict with every company.
+func uniquePerCompany(field, label string) orm.ConstraintFunc {
+	return func(ctx context.Context, rec map[string]interface{}) error {
+		value := strings.TrimSpace(orm.AsString(rec[field]))
+		if value == "" {
+			return nil
+		}
+		id, _ := orm.CoerceInt64(rec["id"])
+		companyID, _ := orm.CoerceInt64(rec["company_id"])
+		rows, err := orm.Search(orm.ContextWithBypass(ctx, true), "product.product",
+			[][]interface{}{{field, "=", value}})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			rid, _ := orm.CoerceInt64(r["id"])
+			if rid == id {
+				continue
+			}
+			otherCompany, _ := orm.CoerceInt64(r["company_id"])
+			if companyID == 0 || otherCompany == 0 || companyID == otherCompany {
+				return fmt.Errorf("%s %q is already used by another product in this company", label, value)
+			}
+		}
 		return nil
 	}
-	id, _ := orm.CoerceInt64(rec["id"])
-	companyID, _ := orm.CoerceInt64(rec["company_id"])
-	bypass := orm.ContextWithBypass(ctx, true)
-	rows, err := orm.Search(bypass, "product.product", [][]interface{}{{"barcode", "=", barcode}})
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		rid, _ := orm.CoerceInt64(r["id"])
-		if rid == id {
-			continue
-		}
-		otherCompany, _ := orm.CoerceInt64(r["company_id"])
-		if companyID == 0 || otherCompany == 0 || companyID == otherCompany {
-			return fmt.Errorf("barcode %q is already used by another product in this company", barcode)
-		}
-	}
-	return nil
 }
 
 // checkPtavValueAttribute ensures the materialized value belongs to the row's

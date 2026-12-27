@@ -17,6 +17,7 @@
                     <group string="General">
                         <field name="type" string="Product Type"/>
                         <field name="categ_id" string="Category"/>
+                        <field name="company_id" string="Company"/>
                         <field name="active" string="Active"/>
                     </group>
                     <group string="Pricing">

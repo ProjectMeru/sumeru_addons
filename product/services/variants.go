@@ -316,6 +316,7 @@ func cartesianProduct(groups []attributeGroup) [][]int {
 func variantFields(tmpl map[string]interface{}, templateName, combination, key string, listPrice float64) map[string]interface{} {
 	return map[string]interface{}{
 		"name":                variantName(templateName, combination),
+		"company_id":          tmpl["company_id"],
 		"product_tmpl_id":     tmpl["id"],
 		"combination_indices": key,
 		"variant_key":         variantKeyFor(tmpl, key),
@@ -462,6 +463,7 @@ func SyncTemplateToVariants(ctx context.Context, templateID int) error {
 			"purchase_ok":     orm.AsBool(tmpl["purchase_ok"]),
 			"description":     orm.AsString(tmpl["description"]),
 			"product_tmpl_id": templateID,
+			"company_id":      tmpl["company_id"],
 		}
 		// Archiving the template archives its variants; reactivation never
 		// silently resurrects variants archived for invalid combinations.
@@ -495,7 +497,12 @@ func BackfillTemplateProducts(ctx context.Context, templateID int) (int, error) 
 		return 0, err
 	}
 	linked := 0
+	templateCompany, _ := orm.CoerceInt64(tmpl["company_id"])
 	for _, p := range orphans {
+		// Never move another company's product onto this template.
+		if company, _ := orm.CoerceInt64(p["company_id"]); company > 0 && company != templateCompany {
+			continue
+		}
 		id, _ := orm.CoerceInt64(p["id"])
 		if err := orm.UpdateRecordByID(bypass, "product.product", int(id), map[string]interface{}{
 			"product_tmpl_id":     templateID,

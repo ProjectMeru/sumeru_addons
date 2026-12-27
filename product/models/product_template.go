@@ -2,6 +2,8 @@ package models
 
 import (
 	"sumeru/core/sdk"
+
+	"sumeru_addons/product/services"
 )
 
 // ProductTemplate is the catalog template that variants (product.product)
@@ -23,4 +25,9 @@ type ProductTemplate struct {
 	AttributeValueIDs sdk.One2Many[ProductTemplateAttributeValue] `sumeru:"string=Attributes & Values"`
 	ProductVariantIDs sdk.One2Many[ProductProduct]                `sumeru:"string=Variants"`
 	VariantCount      sdk.Integer                                 `sumeru:"compute=variant_count,string=Variants"`
+	// CompanyID empty means shared by all companies; variants follow it.
+	CompanyID sdk.Many2One[CoreCompany] `sumeru:"string=Company,default=current_company"`
 }
+
+// Named by the compute= tag; zmodels.go binds it.
+var variant_count = services.ComputeVariantCount

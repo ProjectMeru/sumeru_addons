@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"sumeru/core/orm"
+
+	"sumeru_addons/product/services"
 )
 
 // TestBarcodeUniquePerCompany enforces the per-company barcode rule: reuse is
@@ -104,4 +106,59 @@ func TestVariantKeyUnique(t *testing.T) {
 	mustFailCreate(t, ctx, "product.product", map[string]interface{}{
 		"name": "PVK2" + suffix, "variant_key": key,
 	})
+}
+
+// TestSKUUniquePerCompany applies the barcode rule to the internal reference.
+func TestSKUUniquePerCompany(t *testing.T) {
+	ctx := bootstrapTest(t)
+	suffix := uniqueSuffix()
+	sku := "SKU" + suffix
+	company1 := mustCreate(t, ctx, "core.company", map[string]interface{}{"name": "SKUComp1" + suffix})
+	company2 := mustCreate(t, ctx, "core.company", map[string]interface{}{"name": "SKUComp2" + suffix})
+	mustCreate(t, ctx, "product.product", map[string]interface{}{
+		"name": "PSKU1" + suffix, "default_code": sku, "company_id": company1,
+	})
+	mustFailCreate(t, ctx, "product.product", map[string]interface{}{
+		"name": "PSKU2" + suffix, "default_code": sku, "company_id": company1,
+	})
+	mustCreate(t, ctx, "product.product", map[string]interface{}{
+		"name": "PSKU3" + suffix, "default_code": sku, "company_id": company2,
+	})
+	mustFailCreate(t, ctx, "product.product", map[string]interface{}{
+		"name": "PSKU4" + suffix, "default_code": sku, "company_id": false,
+	})
+}
+
+// TestVariantsFollowTemplateCompany: variants are created in the template's
+// company and follow it when it changes, including to shared.
+func TestVariantsFollowTemplateCompany(t *testing.T) {
+	ctx := bootstrapTest(t)
+	suffix := uniqueSuffix()
+	company := mustCreate(t, ctx, "core.company", map[string]interface{}{"name": "TCComp" + suffix})
+	tmplID := mustCreate(t, ctx, "product.template", map[string]interface{}{
+		"name": "TC" + suffix, "type": "consu", "company_id": company, "active": true,
+	})
+	t.Cleanup(func() { cleanupProducts(t, tmplID) })
+	if _, _, err := services.GenerateVariants(ctx, tmplID); err != nil {
+		t.Fatalf("GenerateVariants: %v", err)
+	}
+	assertCompany := func(want int) {
+		t.Helper()
+		row, err := orm.SearchOne(ctx, "product.product", map[string]interface{}{"product_tmpl_id": tmplID})
+		if err != nil || row == nil {
+			t.Fatalf("variant missing: %v", err)
+		}
+		if got, _ := orm.CoerceInt64(row["company_id"]); int(got) != want {
+			t.Fatalf("variant company = %d, want %d", got, want)
+		}
+	}
+	assertCompany(company)
+	if err := orm.UpdateRecordByID(ctx, "product.template", tmplID,
+		map[string]interface{}{"company_id": nil}); err != nil {
+		t.Fatalf("share template: %v", err)
+	}
+	if err := services.SyncTemplateToVariants(ctx, tmplID); err != nil {
+		t.Fatalf("SyncTemplateToVariants: %v", err)
+	}
+	assertCompany(0)
 }

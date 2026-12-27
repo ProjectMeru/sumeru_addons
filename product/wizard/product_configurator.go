@@ -4,6 +4,7 @@ import (
 	"sumeru/core/sdk"
 
 	"sumeru_addons/product/models"
+	"sumeru_addons/product/services"
 )
 
 // ProductConfigurator is the variant configurator dialog (wizard pattern, like
@@ -29,3 +30,6 @@ type ProductConfiguratorLine struct {
 	ValueID        sdk.Many2One[models.ProductAttributeValue] `sumeru:"string=Value"`
 	PriceExtra     sdk.Numeric                                `sumeru:"string=Extra Price,precision=18,scale=2,default=0"`
 }
+
+// Named by the compute= tag; zmodels.go binds it.
+var total_price = services.ComputeWizardTotal
