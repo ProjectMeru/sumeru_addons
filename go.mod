@@ -1,6 +1,6 @@
 module sumeru_addons
 
-go 1.26.9
+go 1.27.5
 
 replace sumeru => ../sumeru
 
